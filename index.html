@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Smart Failure Tracking System</title>
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:linear-gradient(#eef6ff,#d8ecff);
+}
+.sidebar{
+position:fixed;
+left:0;top:0;
+width:230px;height:100%;
+background:linear-gradient(#1d3557,#457b9d);
+padding-top:25px;
+}
+.sidebar h2{
+color:white;text-align:center;
+}
+.sidebar button{
+display:block;
+width:85%;
+margin:14px auto;
+padding:12px;
+background:#70b8ff;
+border:none;
+color:white;
+border-radius:14px;
+cursor:pointer;
+font-weight:bold;
+}
+.main{
+margin-left:250px;
+padding:25px;
+}
+.section{display:none;}
+.active{display:block;}
+
+.card{
+background:white;
+padding:22px;
+border-radius:18px;
+margin-bottom:20px;
+box-shadow:0 6px 15px rgba(0,0,0,.08);
+}
+
+.stats{
+display:flex;
+gap:15px;
+flex-wrap:wrap;
+}
+
+.box{
+flex:1;
+min-width:180px;
+padding:20px;
+border-radius:18px;
+color:white;
+cursor:pointer;
+}
+
+.b1{background:#4ea8de;}
+.b2{background:#ef476f;}
+.b3{background:#52b788;}
+.b4{background:#f4a261;}
+
+input,select{
+width:80%;
+padding:11px;
+margin:8px;
+border-radius:10px;
+border:1px solid #ccc;
+}
+
+button.action{
+background:#0077b6;
+color:white;
+border:none;
+padding:10px 16px;
+border-radius:10px;
+margin-top:8px;
+}
+
+.record{
+background:#f8fbff;
+padding:15px;
+margin:15px 0;
+border-left:6px solid #4ea8de;
+border-radius:14px;
+}
+
+.badge{
+padding:5px 10px;
+border-radius:16px;
+color:white;
+font-size:12px;
+}
+
+.open{background:#ef476f;}
+.progress{background:#f4a261;}
+.resolved{background:#52b788;}
+
+.overdue{
+color:red;
+font-weight:bold;
+}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+<h2>Failure Tracker</h2>
+
+<button onclick="showSection('dashboard')">
+Dashboard
+</button>
+
+<button onclick="showSection('report')">
+Report Problem
+</button>
+
+<button onclick="showSection('records')">
+Records
+</button>
+
+</div>
+
+
+<div class="main">
+
+<div id="dashboard"
+class="section active">
+
+<h1>System Overview</h1>
+
+<div class="stats">
+
+<div class="box b1"
+onclick="filterBy('all')">
+<h2 id="total">0</h2>
+Total Problems
+</div>
+
+<div class="box b2"
+onclick="filterBy('Open')">
+<h2 id="open">0</h2>
+Open
+</div>
+
+<div class="box b3"
+onclick="filterBy('Resolved')">
+<h2 id="resolved">0</h2>
+Resolved
+</div>
+
+<div class="box b4"
+onclick="filterOverdue()">
+<h2 id="overdueCount">0</h2>
+Overdue
+</div>
+
+</div>
+
+</div>
+
+
+
+<div id="report"
+class="section">
+
+<div class="card">
+
+<h2>Report New Problem</h2>
+
+<input id="issue"
+placeholder="Problem"><br>
+
+<input id="cause"
+placeholder="Cause"><br>
+
+<input id="solution"
+placeholder="Solution"><br>
+
+<input id="owner"
+placeholder="Assigned Team"><br>
+
+<select id="priority">
+<option>Critical</option>
+<option>Major</option>
+<option>Minor</option>
+</select><br>
+
+<button class="action"
+onclick="saveFailure()">
+Save Problem
+</button>
+
+</div>
+
+</div>
+
+
+
+<div id="records"
+class="section">
+
+<div class="card">
+
+<h2>Search Records</h2>
+
+<input id="searchBox"
+placeholder="Search issue">
+
+<button class="action"
+onclick="searchRecords()">
+Search
+</button>
+
+<button class="action"
+onclick="loadData()">
+Show All
+</button>
+
+</div>
+
+
+<div class="card">
+
+<h2>Failure Records</h2>
+
+<div id="recordList"></div>
+
+</div>
+
+</div>
+
+
+</div>
+
+
+
+<script>
+
+let failures=
+JSON.parse(
+localStorage.getItem("failures")
+);
+
+if(!failures){
+
+failures=[
+
+{
+id:"INC101",
+issue:"Packet Loss",
+cause:"Congestion",
+solution:"Reset Router",
+owner:"Network Team",
+priority:"Major",
+status:"Open",
+reported:"04/25/2026 10:00",
+due:"04/25/2026 18:00"
+},
+
+{
+id:"INC102",
+issue:"Login Failure",
+cause:"Code Bug",
+solution:"Patch Script",
+owner:"Admin Team",
+priority:"Critical",
+status:"Resolved",
+reported:"04/25/2026 09:00",
+due:"04/25/2026 11:00"
+}
+
+];
+
+localStorage.setItem(
+"failures",
+JSON.stringify(failures)
+);
+
+}
+
+
+
+function showSection(id){
+
+document
+.querySelectorAll(".section")
+.forEach(
+s=>s.classList.remove("active")
+);
+
+document
+.getElementById(id)
+.classList.add("active");
+
+}
+
+
+
+function saveFailure(){
+
+let p=
+document.getElementById(
+"priority"
+).value;
+
+let hrs=24;
+
+if(p=="Critical") hrs=2;
+if(p=="Major") hrs=8;
+
+let now=
+new Date();
+
+let due=
+new Date(
+now.getTime()+
+hrs*60*60*1000
+);
+
+let obj={
+
+id:
+"INC"+
+Math.floor(
+Math.random()*1000
+),
+
+issue:
+document.getElementById(
+"issue").value,
+
+cause:
+document.getElementById(
+"cause").value,
+
+solution:
+document.getElementById(
+"solution").value,
+
+owner:
+document.getElementById(
+"owner").value,
+
+priority:p,
+
+status:"Open",
+
+reported:
+now.toLocaleString(),
+
+due:
+due.toLocaleString()
+
+};
+
+
+failures.push(obj);
+
+localStorage.setItem(
+"failures",
+JSON.stringify(failures)
+);
+
+loadData();
+
+showSection("records");
+
+}
+
+
+
+function changeStatus(i){
+
+if(
+failures[i].status=="Open"
+)
+failures[i].status=
+"In Progress";
+
+else if(
+failures[i].status=="In Progress"
+)
+failures[i].status=
+"Resolved";
+
+localStorage.setItem(
+"failures",
+JSON.stringify(failures)
+);
+
+loadData();
+
+}
+
+
+
+function makeRecord(f,i){
+
+let cls="open";
+
+if(f.status=="Resolved")
+cls="resolved";
+
+if(f.status=="In Progress")
+cls="progress";
+
+
+let overdue="";
+
+if(
+f.status!="Resolved"
+&&
+new Date(f.due)
+<new Date()
+){
+overdue=
+"<p class='overdue'>Overdue</p>";
+}
+
+
+return `<div class='record'>
+
+<h3>${f.id} - ${f.issue}</h3>
+
+<p>Cause: ${f.cause}</p>
+
+<p>Solution: ${f.solution}</p>
+
+<p>Owner: ${f.owner}</p>
+
+<p>Reported: ${f.reported}</p>
+
+<p>Due: ${f.due}</p>
+
+<span class='badge ${cls}'>
+${f.status}
+</span>
+
+${overdue}
+
+<br>
+
+<button class='action'
+onclick='changeStatus(${i})'>
+
+Update Status
+
+</button>
+
+</div>`;
+
+}
+
+
+
+function loadData(){
+
+let html="";
+let open=0;
+let solved=0;
+let overdue=0;
+
+for(
+let i=0;
+i<failures.length;
+i++
+){
+
+html+=
+makeRecord(
+failures[i],i
+);
+
+if(
+failures[i].status=="Open"
+)
+open++;
+
+if(
+failures[i].status=="Resolved"
+)
+solved++;
+
+if(
+failures[i].status!="Resolved"
+&&
+new Date(
+failures[i].due
+)<new Date()
+)
+overdue++;
+
+}
+
+document
+.getElementById(
+"recordList"
+).innerHTML=html;
+
+document
+.getElementById(
+"total"
+).innerText=
+failures.length;
+
+document
+.getElementById(
+"open"
+).innerText=open;
+
+document
+.getElementById(
+"resolved"
+).innerText=solved;
+
+document
+.getElementById(
+"overdueCount"
+).innerText=overdue;
+
+}
+
+
+
+function filterBy(type){
+
+showSection("records");
+
+if(type=="all"){
+loadData();
+return;
+}
+
+let html="";
+
+for(
+let i=0;
+i<failures.length;
+i++
+){
+
+if(
+failures[i].status==type
+){
+html+=
+makeRecord(
+failures[i],i
+);
+}
+
+}
+
+document
+.getElementById(
+"recordList"
+).innerHTML=html;
+
+}
+
+
+
+function filterOverdue(){
+
+showSection("records");
+
+let html="";
+
+for(
+let i=0;
+i<failures.length;
+i++
+){
+
+if(
+failures[i].status!="Resolved"
+&&
+new Date(
+failures[i].due
+)<new Date()
+){
+
+html+=
+makeRecord(
+failures[i],i
+);
+
+}
+
+}
+
+document
+.getElementById(
+"recordList"
+).innerHTML=html;
+
+}
+
+
+
+function searchRecords(){
+
+let k=
+document
+.getElementById(
+"searchBox"
+).value
+.toLowerCase();
+
+let html="";
+
+for(
+let i=0;
+i<failures.length;
+i++
+){
+
+if(
+failures[i].issue
+.toLowerCase()
+.includes(k)
+){
+
+html+=
+makeRecord(
+failures[i],i
+);
+
+}
+
+}
+
+document
+.getElementById(
+"recordList"
+).innerHTML=html;
+
+}
+
+
+
+loadData();
+
+</script>
+
+</body>
+</html>
